@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Deshi Tok</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+    body { background-color: #000; color: #fff; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+    .top-bar { position: fixed; top: 0; width: 100%; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; z-index: 100; background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent); }
+    .logo { font-size: 22px; font-weight: bold; color: #ff5722; }
+    .top-badges { display: flex; gap: 10px; align-items: center; }
+    .live-badge { background: #e91e63; padding: 4px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    .wallet-badge { background: #ff6d00; padding: 4px 10px; border-radius: 15px; font-size: 12px; font-weight: bold; }
+    .screen { display: none; width: 100%; height: calc(100dvh - 60px); position: relative; overflow-y: auto; }
+    .screen.active { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+    video { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; z-index: 1; }
+    .center-msg { z-index: 10; text-align: center; padding: 20px; background: rgba(0,0,0,0.6); border-radius: 12px; }
+    .cam-btn { margin-top: 12px; padding: 10px 20px; background: #ff5722; color: #fff; border: none; border-radius: 20px; font-size: 14px; font-weight: bold; cursor: pointer; }
+    .cam-top-controls { position: absolute; top: 60px; left: 0; width: 100%; padding: 0 16px; display: none; justify-content: space-between; align-items: center; z-index: 30; }
+    .icon-circle { width: 40px; height: 40px; background: rgba(0,0,0,0.6); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 18px; cursor: pointer; border: 1px solid rgba(255,255,255,0.3); }
+    .timer-badge { background: #e91e63; padding: 4px 12px; border-radius: 12px; font-size: 13px; font-weight: bold; display: none; }
+    .cam-bottom-controls { position: absolute; bottom: 25px; width: 100%; display: none; flex-direction: column; align-items: center; z-index: 30; }
+    .record-ring { width: 74px; height: 74px; border: 4px solid #fff; border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+    .record-inner { width: 58px; height: 58px; background: #ff1744; border-radius: 50%; transition: all 0.2s; }
+    .record-inner.recording { width: 30px; height: 30px; border-radius: 6px; }
+    .upload-panel { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.88); padding: 16px; z-index: 40; display: none; flex-direction: column; gap: 10px; border-top-left-radius: 16px; border-top-right-radius: 16px; }
+    .caption-input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #444; background: #222; color: #fff; font-size: 14px; }
+    .upload-btns { display: flex; gap: 10px; }
+    .btn-post { flex: 1; padding: 12px; background: #ff5722; color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 15px; cursor: pointer; }
+    .btn-discard { padding: 12px 16px; background: #333; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; }
+    .right-actions { position: absolute; right: 12px; bottom: 30px; display: flex; flex-direction: column; gap: 18px; z-index: 20; align-items: center; }
+    .action-btn { text-align: center; font-size: 12px; cursor: pointer; }
+    .action-icon { width: 42px; height: 42px; background: rgba(255,255,255,0.15); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 20px; margin-bottom: 4px; }
+    .video-info { position: absolute; left: 14px; bottom: 20px; right: 70px; z-index: 20; }
+    .username { color: #ff7043; font-weight: bold; font-size: 16px; margin-bottom: 5px; }
+    .caption { font-size: 13px; margin-bottom: 8px; line-height: 1.4; }
+    .song-bar { background: rgba(255, 109, 0, 0.85); padding: 6px 12px; border-radius: 15px; font-size: 12px; display: inline-block; cursor: pointer; }
+    .page-box { padding: 70px 20px 20px; width: 100%; height: 100%; text-align: center; }
+    .search-input { width: 100%; padding: 12px; border-radius: 25px; border: none; background: #222; color: #fff; font-size: 15px; margin-bottom: 20px; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; height: 60px; background-color: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; align-items: center; z-index: 999; }
+    .nav-item { display: flex; flex-direction: column; align-items: center; color: #aaa; font-size: 11px; cursor: pointer; }
+    .nav-item.active { color: #ff5722; font-weight: bold; }
+    .nav-icon { font-size: 20px; margin-bottom: 2px; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="logo">Deshi Tok</div>
+    <div class="top-badges">
+      <div class="live-badge" onclick="switchTab('live', document.getElementById('nav-live'))">● LIVE</div>
+      <div class="wallet-badge" id="wallet">₹ 0.00</div>
+    </div>
+  </div>
+
+  <div id="home" class="screen active">
+    <video id="bgVideo" loop playsinline muted src="https://mixkit.co" autoplay></video>
+    <div class="right-actions">
+      <div class="action-btn" onclick="likeVideo()"><div class="action-icon" id="likeIcon">🤍</div><span id="likeCount">24</span></div>
+      <div class="action-btn" onclick="alert('कमेंट सेक्शन जल्द आ रहा है!')"><div class="action-icon">💬</div><span>1</span></div>
+      <div class="action-btn" onclick="alert('लिंक कॉपी हो गया!')"><div class="action-icon">✈️</div><span>Share</span></div>
+      <div class="action-btn" onclick="earnMoney()"><div class="action-icon" style="color:#ffd600;">⚡</div><span>+1K</span></div>
+    </div>
+    <div class="video-info">
+      <div class="username">@SanjitOfficial</div>
+      <div class="caption" id="homeCaption">प्रति 1,000 व्यूज पर ₹50 कमाएं 🔥 गाना चलाने के लिए नीचे टैप करें!</div>
+      <div class="song-bar" onclick="toggleAudio()">🎵 Deshi Beats - Dance Mix (Tap Sound)</div>
+    </div>
+  </div>
+
+  <div id="search" class="screen">
+    <div class="page-box">
+      <input type="text" class="search-input" placeholder="वीडियो, गाने या क्रिएटर खोजें...">
+      <h3 style="color:#ff5722; margin-bottom:10px;">🔥 ट्रेंडिंग हैशटैग</h3>
+      <p style="color:#ccc; line-height:2;">#DeshiTok #BiharViral #BhojpuriDance #DeshiComedy #EarnMoney</p>
+    </div>
+  </div>
+
+  <div id="create" class="screen">
+    <video id="cameraFeed" autoplay playsinline muted></video>
+    <video id="recordedPreview" loop playsinline style="display:none; z-index:25;"></video>
+    <div class="center-msg" id="camOverlay">
+      <h3 style="color:#ff5722;">नया वीडियो बनाएं</h3>
+      <p style="font-size:13px; margin-top:5px;">कैमरा चालू करने के लिए नीचे क्लिक करें</p>
+      <button class="cam-btn" onclick="startCamera()">📷 कैमरा चालू करें</button>
+    </div>
+    <div class="cam-top-controls" id="camTopBar">
+      <div class="icon-circle" onclick="stopCamera()">❌</div>
+      <div class="timer-badge" id="recTimer">00:00</div>
+      <div class="icon-circle" onclick="flipCamera()">🔄</div>
+    </div>
+    <div class="cam-bottom-controls" id="camBottomBar">
+      <p style="font-size:12px; margin-bottom:8px; text-shadow:0 1px 3px #000;" id="recHint">रिकॉर्ड करने के लिए दबाएं</p>
+      <div class="record-ring" onclick="toggleRecording()"><div class="record-inner" id="recDot"></div></div>
+    </div>
+    <div class="upload-panel" id="uploadPanel">
+      <h4 style="color:#ff5722;">वीडियो तैयार है!</h4>
+      <input type="text" id="videoCaptionInput" class="caption-input" placeholder="वीडियो के बारे में कुछ लिखें (#DeshiTok)...">
+      <div class="upload-btns">
+        <button class="btn-discard" onclick="discardVideo()">🗑️ हटाएं</button>
+        <button class="btn-post" onclick="postVideoToHome()">🚀 Post / Upload करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="live" class="screen">
+    <div class="page-box">
+      <h2 style="color:#e91e63;">🔴 Deshi Tok Live</h2>
+      <p style="margin-top:15px; color:#ccc;">अभी लाइव स्ट्रीमिंग शुरू करने के लिए नीचे बटन दबाएं।</p>
+      <button class="cam-btn" style="background:#e91e63; margin-top:20px;" onclick="switchTab('create', document.getElementById('nav-create')); startCamera();">लाइव जाएं (Go Live)</button>
+    </div>
+  </div>
+
+  <div id="profile" class="screen">
+    <div class="page-box">
+      <div style="width:80px; height:80px; background:#ff5722; border-radius:50%; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; font-size:32px;">👤</div>
+      <h3>@SanjitOfficial</h3>
+      <p style="color:#aaa; font-size:13px; margin-top:5px;">0 Following · 150 Followers · <span id="profLikes">24</span> Likes</p>
+      <button class="cam-btn" style="margin-top:20px;" onclick="alert('प्रोफ़ाइल एडिट फीचर जल्द ही जुड़ेगा!')">Edit Profile</button>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item active" id="nav-home" onclick="switchTab('home', this)"><div class="nav-icon">🏠</div><span>Home</span></div>
+    <div class="nav-item" id="nav-search" onclick="switchTab('search', this)"><div class="nav-icon">🔍</div><span>Search</span></div>
+    <div class="nav-item" id="nav-create" onclick="switchTab('create', this)"><div class="nav-icon">➕</div><span>Create</span></div>
+    <div class="nav-item" id="nav-live" onclick="switchTab('live', this)"><div class="nav-icon">📡</div><span>Live</span></div>
+    <div class="nav-item" id="nav-profile" onclick="switchTab('profile', this)"><div class="nav-icon">👤</div><span>Profile</span></div>
+  </div>
+
+  
+  <script>
+    let likes = 24, liked = false, money = 0;
+    let currentStream = null, facingMode = "user", mediaRecorder = null, recordedChunks = [], isRecording = false, timerInterval = null, seconds = 0, recordedVideoURL = null;
+
+    function switchTab(screenId, element) {
+      if (screenId !== 'create') stopCamera();
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(screenId).classList.add('active');
+      if(element) element.classList.add('active');
+    }
+
+    function likeVideo() {
+      liked = !liked;
+      likes = liked ? likes + 1 : likes - 1;
+      document.getElementById('likeIcon').innerText = liked ? '❤️' : '🤍';
+      document.getElementById('likeCount').innerText = likes;
+      document.getElementById('profLikes').innerText = likes;
+    }
+
+    function earnMoney() {
+      money += 50;
+      document.getElementById('wallet').innerText = '₹ ' + money.toFixed(2);
+      alert('बधाई हो! 1,000 व्यूज पूरे होने पर ₹50 जुड़ गए।');
+    }
+
+    function toggleAudio() {
+      const vid = document.getElementById('bgVideo');
+      vid.muted = !vid.muted;
+      alert(vid.muted ? 'आवाज़ बंद (Muted)' : 'आवाज़ चालू (Unmuted)');
+    }
+
+    async function startCamera() {
+      try {
+        if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+        currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode }, audio: true });
+        document.getElementById('cameraFeed').srcObject = currentStream;
+        document.getElementById('camOverlay').style.display = 'none';
+        document.getElementById('camTopBar').style.display = 'flex';
+        document.getElementById('camBottomBar').style.display = 'flex';
+      } catch (err) {
+        alert('कैमरा नहीं खुल पाया! कृपया Chrome में Camera Permission Allow करें।');
+      }
+    }
+
+    function stopCamera() {
+      if (isRecording) stopRecording();
+      if (currentStream) { currentStream.getTracks().forEach(track => track.stop()); currentStream = null; }
+      document.getElementById('cameraFeed').srcObject = null;
+      document.getElementById('camTopBar').style.display = 'none';
+      document.getElementById('camBottomBar').style.display = 'none';
+      document.getElementById('uploadPanel').style.display = 'none';
+      document.getElementById('recordedPreview').style.display = 'none';
+      document.getElementById('camOverlay').style.display = 'block';
+    }
+
+    function flipCamera() {
+      facingMode = (facingMode === "user") ? "environment" : "user";
+      startCamera();
+    }
+
+    function toggleRecording() {
+      if (!isRecording) startRecording(); else stopRecording();
+    }
+
+    function startRecording() {
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(currentStream);
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        recordedVideoURL = URL.createObjectURL(blob);
+        const preview = document.getElementById('recordedPreview');
+        preview.src = recordedVideoURL;
+        preview.style.display = 'block';
+        preview.play();
+        document.getElementById('camBottomBar').style.display = 'none';
+        document.getElementById('uploadPanel').style.display = 'flex';
+      };
+      mediaRecorder.start();
+      isRecording = true;
+      document.getElementById('recDot').classList.add('recording');
+      document.getElementById('recHint').innerText = 'रोकने के लिए दबाएं';
+      seconds = 0;
+      document.getElementById('recTimer').style.display = 'block';
+      timerInterval = setInterval(() => {
+        seconds++;
+        let mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+        let secs = String(seconds % 60).padStart(2, '0');
+        document.getElementById('recTimer').innerText = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      isRecording = false;
+      clearInterval(timerInterval);
+      document.getElementById('recDot').classList.remove('recording');
+      document.getElementById('recHint').innerText = 'रिकॉर्ड करने के लिए दबाएं';
+      document.getElementById('recTimer').style.display = 'none';
+    }
+
+    function discardVideo() {
+      document.getElementById('recordedPreview').style.display = 'none';
+      document.getElementById('uploadPanel').style.display = 'none';
+      document.getElementById('camBottomBar').style.display = 'flex';
+    }
+
+    function postVideoToHome() {
+      const cap = document.getElementById('videoCaptionInput').value || 'मेरा नया Deshi Tok वीडियो! 🔥';
+      const homeVid = document.getElementById('bgVideo');
+      homeVid.src = recordedVideoURL;
+      homeVid.muted = false;
+      homeVid.play();
+      document.getElementById('homeCaption').innerText = cap;
+      document.getElementById('videoCaptionInput').value = '';
+      stopCamera();
+      switchTab('home', document.getElementById('nav-home'));
+      alert('🎉 बधाई हो! आपका वीडियो Home स्क्रीन पर पोस्ट हो गया है!');
+    }
+  </script>
+</body>
+</html>
